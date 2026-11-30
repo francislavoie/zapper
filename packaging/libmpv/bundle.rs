@@ -76,11 +76,18 @@ fn bundle() -> Option<PathBuf> {
         _ => {}
     }
 
-    // OUT_DIR is <target>/[<triple>/]<profile>/build/<package>-<hash>/out: the executables are in
-    // <profile>, and `beside` is relative to the directory above it.
-    let profile_dir = std::env::var_os("OUT_DIR")
-        .map(PathBuf::from)
-        .and_then(|out| out.ancestors().nth(3).map(Path::to_path_buf));
+    // OUT_DIR is <target>/[<triple>/]<profile>/build/<package>-<hash>/out, or, since cargo's
+    // newer build-dir layout (Rust 1.100), <profile>/build/<package>/<hash>/out: the nearest
+    // `build` above it sits in <profile>, where the executables are, either way. `beside` is
+    // relative to the directory above <profile>. (Counting levels broke when the layout gained
+    // one: the copies landed in <profile> instead of beside it, and macOS's zapper-server could
+    // not load FFmpeg.)
+    let profile_dir = std::env::var_os("OUT_DIR").map(PathBuf::from).and_then(|out| {
+        out.ancestors()
+            .find(|a| a.file_name().is_some_and(|n| n == "build"))
+            .and_then(Path::parent)
+            .map(Path::to_path_buf)
+    });
     let to = profile_dir.and_then(|p| {
         if beside.is_empty() {
             Some(p)
