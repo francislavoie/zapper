@@ -212,6 +212,17 @@ jobs:
       - name: zapper-server
         run: cargo build --release -p zapper-server --bin zapper-server
 
+      # TEMPORARY diagnostic (to be removed): where the bundle's libraries are.
+      - name: Diagnose the bundle copy
+        if: always()
+        run: |
+          set -x
+          ls -la lib/macos-arm64/runtime || true
+          ls -la target/Frameworks || true
+          for o in target/release/build/zapper-server-*/output target/debug/build/zapper-server-*/output; do echo "== $o"; cat "$o" || true; done
+          otool -L target/release/zapper-server | head -20 || true
+          otool -l target/release/zapper-server | grep -A2 LC_RPATH || true
+
       # The recording service's install on a Mac, through the built zapper-server's own
       # --install-service (the same code): the LaunchAgent in ~/Library/LaunchAgents, loaded by
       # launchd, running, answering on a scratch home it is handed and its port, then removed
