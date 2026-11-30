@@ -90,7 +90,12 @@ fn bundle() -> Option<PathBuf> {
     });
     if let (Some(to), Ok(entries)) = (to, std::fs::read_dir(&runtime)) {
         for e in entries.flatten() {
-            copy_if_stale(&e.path(), &to.join(e.file_name()));
+            let dst = to.join(e.file_name());
+            copy_if_stale(&e.path(), &dst);
+            // Watching each copy too: a build cache restores the build script's output but not
+            // the copies beside the executables, and cargo reruns a script whose watched file
+            // is missing, so the copies come back (macOS CI's scheduled run lost them).
+            println!("cargo:rerun-if-changed={}", dst.display());
         }
     }
     Some(dir)
